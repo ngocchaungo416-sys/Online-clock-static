@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Global LED Clock v11</title>
+    <title>Global LED Clock v12</title>
     <link href="https://fonts.cdnfonts.com/css/digital-7-mono" rel="stylesheet">
     
     <style>
@@ -41,14 +41,25 @@
             overflow: hidden;
         }
 
-        /* --- Animation: Flash --- */
+        /* --- Animations --- */
         @keyframes flashAnim {
             0% { text-shadow: 0 0 20px var(--text-color); transform: scale(1.02); opacity: 1; }
             50% { opacity: 0.5; transform: scale(0.98); }
             100% { text-shadow: var(--text-glow); transform: scale(1); opacity: 1; }
         }
-        .flash-active {
-            animation: flashAnim 0.2s ease-out;
+        .flash-active { animation: flashAnim 0.2s ease-out; }
+
+        /* Smooth View Transitions */
+        .fade-view {
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            opacity: 1;
+            transform: scale(1);
+        }
+        .fade-view.hidden {
+            opacity: 0;
+            transform: scale(0.95);
+            pointer-events: none;
+            display: none; /* JS toggles this after transition */
         }
 
         /* --- Header --- */
@@ -98,7 +109,6 @@
             max-width: 120px;
         }
 
-        /* FIXED: Added flex-shrink and min-width to prevent squeezing */
         .icon-btn {
             background: none;
             border: 1px solid var(--text-color);
@@ -109,24 +119,15 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            min-width: 40px; /* Ensures button isn't squashed */
+            min-width: 40px; 
             height: 36px;
-            flex-shrink: 0;  /* Prevents flexbox compression */
+            flex-shrink: 0;
         }
         
         .icon-btn:hover { background: var(--text-color); color: var(--bg-color); }
-        
-        .icon-btn svg {
-            width: 20px;
-            height: 20px;
-            fill: currentColor;
-        }
+        .icon-btn svg { width: 20px; height: 20px; fill: currentColor; }
 
-        .theme-toggle {
-            padding: 0.4rem 0.8rem;
-            font-size: 1rem;
-            line-height: 1;
-        }
+        .theme-toggle { padding: 0.4rem 0.8rem; font-size: 1rem; line-height: 1; }
 
         /* --- Main Layout --- */
         main {
@@ -244,7 +245,15 @@
 
         .lap-row { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 10px; font-family: var(--font-led); font-size: 1.1rem; }
 
-        .countdown-inputs { display: flex; gap: 0.5rem; justify-content: center; margin-bottom: 1rem; }
+        /* Countdown Inputs Layout */
+        .countdown-setup {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 1rem;
+        }
+        .countdown-inputs { display: flex; gap: 0.5rem; align-items: center; }
         .time-input { width: 80px; text-align: center; font-size: 2rem; font-family: var(--font-led); }
 
         @media (max-width: 600px) {
@@ -275,12 +284,8 @@
         </select>
         
         <button class="icon-btn" id="fs-btn" onclick="toggleFullscreen()" title="Fullscreen">
-            <svg id="icon-fs-enter" viewBox="0 0 24 24">
-                <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
-            </svg>
-            <svg id="icon-fs-exit" viewBox="0 0 24 24" style="display:none;">
-                <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/>
-            </svg>
+            <svg id="icon-fs-enter" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+            <svg id="icon-fs-exit" viewBox="0 0 24 24" style="display:none;"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>
         </button>
 
         <button class="icon-btn theme-toggle" onclick="toggleTheme()" aria-label="Toggle Theme">☀/☾</button>
@@ -288,6 +293,7 @@
 </header>
 
 <main>
+    <!-- CLOCK MODULE -->
     <div id="clock" class="module active">
         <div id="analog-face" class="analog-clock">
             <div class="hand hour" id="hand-h"></div>
@@ -310,6 +316,7 @@
             <button class="btn" onclick="resetToSystemTime()" data-i18n="btnResetSystem">Reset to System</button>
         </div>
 
+        <!-- Creation Panel -->
         <div id="clock-settings-panel" class="settings-panel" style="display:none;">
             <div class="setting-group">
                 <h4 data-i18n="hdrCreate">Create Custom Time</h4>
@@ -322,9 +329,11 @@
             </div>
         </div>
 
+        <!-- Clock Preset List -->
         <div class="common-list" id="clock-preset-list"></div>
     </div>
 
+    <!-- STOPWATCH MODULE -->
     <div id="stopwatch" class="module">
         <div class="digital-wrapper">
             <span class="time-display" id="sw-display">00:00.000</span>
@@ -341,19 +350,28 @@
         <div class="common-list" id="laps-list"></div>
     </div>
 
+    <!-- COUNTDOWN MODULE -->
     <div id="countdown" class="module">
-        <div class="digital-wrapper">
-            <span class="time-display" id="cd-display">00:00:00</span>
-        </div>
         
-        <div id="cd-inputs-wrapper">
-            <div id="cd-inputs" class="countdown-inputs">
-                <input type="number" class="time-input" id="cd-h" placeholder="00" min="0"> :
-                <input type="number" class="time-input" id="cd-m" placeholder="00" min="0" max="59"> :
-                <input type="number" class="time-input" id="cd-s" placeholder="00" min="0" max="59">
+        <!-- Run View -->
+        <div id="cd-run-view" class="fade-view" style="display:none; opacity:0;">
+            <div class="digital-wrapper">
+                <span class="time-display" id="cd-display">00:00:00</span>
             </div>
-             <div style="text-align:center; margin-bottom:1rem;">
-                <button class="btn btn-sm" onclick="saveCdPresetPrompt()" data-i18n="btnSavePreset">Save as Preset</button>
+        </div>
+
+        <!-- Setup View -->
+        <div id="cd-setup-view" class="fade-view">
+            <div class="countdown-setup">
+                <div class="countdown-inputs">
+                    <input type="number" class="time-input" id="cd-h" placeholder="00" min="0"> :
+                    <input type="number" class="time-input" id="cd-m" placeholder="00" min="0" max="59"> :
+                    <input type="number" class="time-input" id="cd-s" placeholder="00" min="0" max="59">
+                </div>
+                <!-- Save Icon Button -->
+                <button class="icon-btn" onclick="saveCdPreset()" title="Save Preset">
+                    <svg viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
+                </button>
             </div>
         </div>
 
@@ -378,7 +396,6 @@
             btnResetSystem: "Reset to System", btnResetSimple: "Reset",
             btnStart: "Start", btnPause: "Pause", btnLap: "Lap", 
             noPresets: "No saved items", alertFill: "Please fill in all fields.",
-            promptName: "Enter a name for this timer:",
             hintShortcuts: "[Enter]: Start/Pause | [R]: Reset | [Space]: Lap"
         },
         zh: {
@@ -390,7 +407,6 @@
             btnResetSystem: "重置为系统时间", btnResetSimple: "重置",
             btnStart: "开始", btnPause: "暂停", btnLap: "计次", 
             noPresets: "暂无预设", alertFill: "请填写所有字段。",
-            promptName: "请输入预设名称：",
             hintShortcuts: "[Enter]: 开始/暂停 | [R]: 重置 | [空格]: 计次"
         },
         ja: {
@@ -402,7 +418,6 @@
             btnResetSystem: "システム時刻へ", btnResetSimple: "リセット",
             btnStart: "開始", btnPause: "一時停止", btnLap: "ラップ", 
             noPresets: "プリセットなし", alertFill: "すべての項目を入力してください。",
-            promptName: "プリセット名を入力:",
             hintShortcuts: "[Enter]: 開始/停止 | [R]: リセット | [Space]: ラップ"
         },
         ko: {
@@ -414,7 +429,6 @@
             btnResetSystem: "시스템 시간 복귀", btnResetSimple: "초기화",
             btnStart: "시작", btnPause: "일시정지", btnLap: "랩", 
             noPresets: "프리셋 없음", alertFill: "모든 필드를 입력하세요.",
-            promptName: "프리셋 이름 입력:",
             hintShortcuts: "[Enter]: 시작/중지 | [R]: 초기화 | [Space]: 랩"
         },
         es: {
@@ -426,7 +440,6 @@
             btnResetSystem: "Hora Sistema", btnResetSimple: "Reiniciar",
             btnStart: "Iniciar", btnPause: "Pausa", btnLap: "Vuelta", 
             noPresets: "Sin datos", alertFill: "Complete campos.",
-            promptName: "Nombre del preajuste:",
             hintShortcuts: "[Enter]: Iniciar | [R]: Reset | [Espacio]: Vuelta"
         },
         fr: {
@@ -438,14 +451,13 @@
             btnResetSystem: "Heure Système", btnResetSimple: "Réinitialiser",
             btnStart: "Démarrer", btnPause: "Pause", btnLap: "Tour", 
             noPresets: "Aucun", alertFill: "Remplir tout.",
-            promptName: "Nom du préréglage:",
             hintShortcuts: "[Entrée]: Start | [R]: Reset | [Espace]: Tour"
         }
     };
 
     const swFormats = ['hh:mm:ss', 'mm:ss.000', 'hh:mm:ss.000']; 
     const state = {
-        lang: 'zh', // DEFAULT TO CHINESE
+        lang: 'zh',
         theme: localStorage.getItem('theme') || 'night',
         currentTab: 'clock',
         clock: { is24Hour: false, isAnalog: false, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, offsetMs: 0 },
@@ -457,7 +469,6 @@
 
     // --- Init ---
     document.addEventListener('DOMContentLoaded', () => {
-        // Set Language Dropdown
         document.getElementById('lang-select').value = state.lang;
         changeLanguage(); 
 
@@ -470,7 +481,6 @@
         renderCdPresets();
         requestAnimationFrame(updateLoop);
         
-        // Shortcuts
         document.addEventListener('keydown', (e) => {
             if (state.currentTab === 'stopwatch') {
                 if (e.target.tagName === 'INPUT') return;
@@ -480,7 +490,6 @@
             }
         });
 
-        // Fullscreen Listener
         document.addEventListener('fullscreenchange', updateFullscreenIcon);
     });
 
@@ -497,7 +506,6 @@
         const enterIcon = document.getElementById('icon-fs-enter');
         const exitIcon = document.getElementById('icon-fs-exit');
         const btn = document.getElementById('fs-btn');
-        
         if (document.fullscreenElement) {
             enterIcon.style.display = 'none';
             exitIcon.style.display = 'block';
@@ -626,7 +634,6 @@
         const dateVal = document.getElementById('custom-time-input').value;
         const zone = document.getElementById('timezone-select').value;
         if (!name || !dateVal) { alert(i18n[state.lang].alertFill); return; }
-        
         state.clockPresets.push({ id: Date.now(), name: name, isoTime: dateVal, timezone: zone });
         saveData(); renderClockPresets();
         document.getElementById('preset-name').value = "";
@@ -660,7 +667,7 @@
         document.getElementById('timezone-select').value = state.clock.timezone;
     }
 
-    // --- Stopwatch Logic ---
+    // --- Stopwatch ---
     function triggerFlash() {
         const display = document.getElementById('sw-display');
         display.classList.remove('flash-active');
@@ -700,10 +707,8 @@
         const prevLapTotal = state.stopwatch.laps.length > 0 ? state.stopwatch.laps[0].totalRaw : 0;
         const lapStr = formatStopwatch(currentTotal - prevLapTotal);
         const totalStr = formatStopwatch(currentTotal);
-        
         const lapData = { id: state.stopwatch.laps.length + 1, time: lapStr, total: totalStr, totalRaw: currentTotal };
         state.stopwatch.laps.unshift(lapData);
-        
         const div = document.createElement('div'); div.className = 'list-item lap-row';
         div.innerHTML = `<span>#${lapData.id}</span><span>+${lapData.time}</span><span>${lapData.total}</span>`;
         document.getElementById('laps-list').prepend(div);
@@ -733,9 +738,15 @@
     function startCountdown() {
         const dict = i18n[state.lang];
         const btn = document.getElementById('cd-start');
+        
         if (state.countdown.running) {
-            state.countdown.running = false; btn.innerText = dict.btnStart; return;
+            // Pause
+            state.countdown.running = false; 
+            btn.innerText = dict.btnStart; 
+            return;
         }
+
+        // Start from scratch or resume
         if (state.countdown.remaining === 0) {
             const h = parseInt(document.getElementById('cd-h').value) || 0;
             const m = parseInt(document.getElementById('cd-m').value) || 0;
@@ -743,13 +754,37 @@
             const duration = ((h * 3600) + (m * 60) + s) * 1000;
             if (duration <= 0) return;
             state.countdown.remaining = duration;
-            document.getElementById('cd-inputs-wrapper').style.display = 'none';
-            document.getElementById('cd-display').style.display = 'block';
+            
+            // Switch View Smoothly
+            switchView('cd-setup-view', 'cd-run-view');
         }
+        
         state.countdown.endTime = Date.now() + state.countdown.remaining;
         state.countdown.running = true;
         btn.innerText = dict.btnPause;
     }
+
+    function switchView(hideId, showId) {
+        const hideEl = document.getElementById(hideId);
+        const showEl = document.getElementById(showId);
+        
+        // 1. Fade out current
+        hideEl.classList.add('hidden');
+        
+        // 2. Wait for transition, then swap display properties
+        setTimeout(() => {
+            hideEl.style.display = 'none';
+            showEl.style.display = 'block';
+            
+            // 3. Trigger reflow before fading in
+            void showEl.offsetWidth;
+            
+            // 4. Fade in new
+            showEl.style.opacity = '1';
+            showEl.classList.remove('hidden');
+        }, 300);
+    }
+
     function updateCountdownUI() {
         const diff = state.countdown.endTime - Date.now();
         if (diff <= 0) {
@@ -765,45 +800,65 @@
         const s = (totalSec % 60).toString().padStart(2, '0');
         document.getElementById('cd-display').innerText = `${h}:${m}:${s}`;
     }
+
     function resetCountdown() {
-        state.countdown.running = false; state.countdown.remaining = 0;
+        state.countdown.running = false; 
+        state.countdown.remaining = 0;
         document.getElementById('cd-display').innerText = "00:00:00";
         document.getElementById('cd-start').innerText = i18n[state.lang].btnStart;
-        document.getElementById('cd-inputs-wrapper').style.display = 'block';
-        document.getElementById('cd-display').style.display = 'none';
-        document.getElementById('cd-h').value = ''; document.getElementById('cd-m').value = ''; document.getElementById('cd-s').value = '';
+        
+        // Switch back to setup
+        switchView('cd-run-view', 'cd-setup-view');
+        
+        document.getElementById('cd-h').value = ''; 
+        document.getElementById('cd-m').value = ''; 
+        document.getElementById('cd-s').value = '';
     }
-    function saveCdPresetPrompt() {
+
+    function saveCdPreset() {
         const h = document.getElementById('cd-h').value || '0';
         const m = document.getElementById('cd-m').value || '0';
         const s = document.getElementById('cd-s').value || '0';
         if(h=='0' && m=='0' && s=='0') return;
 
-        const name = prompt(i18n[state.lang].promptName, `${h}h ${m}m ${s}s`);
-        if(name) {
-            state.cdPresets.push({ id: Date.now(), name: name, h: h, m: m, s: s });
-            saveData(); renderCdPresets();
-        }
+        // No name prompt, just save values
+        const hh = h.toString().padStart(2, '0');
+        const mm = m.toString().padStart(2, '0');
+        const ss = s.toString().padStart(2, '0');
+        
+        state.cdPresets.push({ id: Date.now(), name: "Preset", h: hh, m: mm, s: ss });
+        saveData(); renderCdPresets();
     }
+
     function applyCdPreset(id) {
         const p = state.cdPresets.find(x => x.id === id);
         if(!p) return;
         if(state.countdown.running) resetCountdown();
-        document.getElementById('cd-h').value = p.h;
-        document.getElementById('cd-m').value = p.m;
-        document.getElementById('cd-s').value = p.s;
+        
+        // If in run view, switch back to setup to show values
+        const runView = document.getElementById('cd-run-view');
+        if (runView.style.display !== 'none') {
+             switchView('cd-run-view', 'cd-setup-view');
+        }
+
+        document.getElementById('cd-h').value = parseInt(p.h);
+        document.getElementById('cd-m').value = parseInt(p.m);
+        document.getElementById('cd-s').value = parseInt(p.s);
     }
+
     function deleteCdPreset(id, e) {
         e.stopPropagation();
         state.cdPresets = state.cdPresets.filter(x => x.id !== id);
         saveData(); renderCdPresets();
     }
+
     function renderCdPresets() {
         const c = document.getElementById('cd-preset-list'); c.innerHTML = "";
         if(state.cdPresets.length === 0) { c.innerHTML = `<div style="padding:10px; color:#666; text-align:center;">${i18n[state.lang].noPresets}</div>`; return; }
         state.cdPresets.forEach(p => {
             const div = document.createElement('div'); div.className = 'list-item';
-            div.innerHTML = `<div class="list-info"><span>${p.name}</span><span class="list-sub">${p.h}h ${p.m}m ${p.s}s</span></div><span class="del-btn" onclick="deleteCdPreset(${p.id}, event)">✕</span>`;
+            // Display only time
+            div.innerHTML = `<div class="list-info" style="font-family:var(--font-led); font-size:1.2rem; letter-spacing:1px;">${p.h}:${p.m}:${p.s}</div><span class="del-btn" onclick="deleteCdPreset(${p.id}, event)">✕</span>`;
             div.onclick = () => applyCdPreset(p.id);
             c.appendChild(div);
         });
@@ -820,24 +875,48 @@
     // --- Storage ---
     function loadData() {
         const c = localStorage.getItem('clock_presets_v9');
-        if(c) state.clockPresets = JSON.parse(c);
+        if(c) {
+            state.clockPresets = JSON.parse(c);
+        } else {
+            // 默认添加26国考公安专业基础预设
+            state.clockPresets = [
+                { 
+                    id: Date.now(), 
+                    name: "26国考公安专业基础", 
+                    isoTime: "2006-11-29T14:00", 
+                    timezone: "Asia/Shanghai" 
+                },
+                { 
+                    id: Date.now() + 2,
+                    name: "26国考行测", 
+                    isoTime: "2026-11-30T09:00", 
+                    timezone: "Asia/Shanghai" 
+                },
+                { 
+                    id: Date.now() + 3,
+                    name: "26国考申论", 
+                    isoTime: "2026-11-30T14:00", 
+                    timezone: "Asia/Shanghai" 
+                }
+            ];
+        }
         
-        const cd = localStorage.getItem('cd_presets_v9');
+        const cd = localStorage.getItem('cd_presets_v12'); // New key for v12 structure
         if(cd) {
             state.cdPresets = JSON.parse(cd);
         } else {
-            // Default Countdown Presets
+            // Default Countdown Presets (No names, just time)
             state.cdPresets = [
-                { id: 1, name: "5 Minutes", h:0, m:5, s:0 },
-                { id: 2, name: "10 Minutes", h:0, m:10, s:0 },
-                { id: 3, name: "15 Minutes", h:0, m:15, s:0 },
-                { id: 4, name: "30 Minutes", h:0, m:30, s:0 }
+                { id: 1, h:'00', m:'05', s:'00' },
+                { id: 2, h:'00', m:'10', s:'00' },
+                { id: 3, h:'00', m:'15', s:'00' },
+                { id: 4, h:'00', m:'30', s:'00' }
             ];
         }
     }
     function saveData() {
         localStorage.setItem('clock_presets_v9', JSON.stringify(state.clockPresets));
-        localStorage.setItem('cd_presets_v9', JSON.stringify(state.cdPresets));
+        localStorage.setItem('cd_presets_v12', JSON.stringify(state.cdPresets));
     }
 </script>
 </body>
